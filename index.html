@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prism — Your Whole Amazon, One Stream</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--orange:#FF9900;--pink:#E91E8C;--blue:#1A8FE3;--green:#00A86B;--purple:#9146FF;--amber:#F59B23;--bg:#0a0a0a;--surface:#111;--surface2:#1a1a1a;--border:#222;--border2:#333;--text:#fff;--text2:#999;--text3:#777;--nav-h:56px;--sidebar-w:260px;--detail-w:380px}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;height:100vh}
+
+/* === LAYOUT === */
+.app{display:flex;height:100vh;width:100vw}
+
+/* --- Sidebar (desktop only) --- */
+.sidebar{width:var(--sidebar-w);background:#050505;border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.sidebar-logo{padding:20px 20px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+.sidebar-logo span{font-size:20px;font-weight:800;background:linear-gradient(90deg,var(--orange),var(--pink));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.sidebar-nav{flex:1;overflow-y:auto;padding:12px 0}
+.sidebar-nav::-webkit-scrollbar{display:none}
+.sn-section{padding:0 12px;margin-bottom:16px}
+.sn-label{font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text3);padding:8px 12px 6px;text-transform:uppercase}
+.sn-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;cursor:pointer;transition:background 0.15s;font-size:14px;color:#ccc}
+.sn-item:hover{background:rgba(255,255,255,0.05)}
+.sn-item.active{background:rgba(255,153,0,0.1);color:var(--orange)}
+.sn-item .sn-icon{width:28px;text-align:center;font-size:16px}
+.sn-item .sn-badge{margin-left:auto;background:var(--orange);color:#000;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px}
+.sidebar-profile{padding:14px 16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.sidebar-profile .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--orange),var(--pink));display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.sidebar-profile .name{font-size:13px;font-weight:600}
+.sidebar-profile .sub{font-size:11px;color:var(--text2)}
+
+/* --- Main content area --- */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+/* --- Top bar (desktop) --- */
+.topbar{height:54px;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;gap:16px;flex-shrink:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.topbar-title{font-size:16px;font-weight:700}
+.topbar-search{flex:1;max-width:420px;margin:0 auto}
+.topbar-search input{width:100%;padding:8px 14px 8px 36px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:13px;outline:none;transition:border-color 0.2s}
+.topbar-search input:focus{border-color:var(--orange)}
+.topbar-search{position:relative}
+.topbar-search::before{content:'🔍';position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px}
+.topbar-actions{display:flex;gap:12px;align-items:center}
+.topbar-actions .tb-btn{width:34px;height:34px;border-radius:50%;background:var(--surface);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;transition:background 0.15s}
+.topbar-actions .tb-btn:hover{background:var(--surface2)}
+
+/* --- Content layout: feed + detail panel --- */
+.content-area{flex:1;display:flex;overflow:hidden}
+
+/* --- Stories bar (horizontal, below topbar on desktop; top on mobile) --- */
+.stories-bar{padding:12px 20px;display:flex;gap:12px;overflow-x:auto;border-bottom:1px solid var(--border);flex-shrink:0;background:rgba(0,0,0,0.4)}
+.stories-bar::-webkit-scrollbar{display:none}
+.sb{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;flex-shrink:0;transition:transform 0.15s}
+.sb:hover{transform:scale(1.06)}
+.sb.active .sr{background:linear-gradient(135deg,var(--orange),#FF6B35,var(--pink))}
+.sb .sr{background:#444}
+.sr{width:52px;height:52px;border-radius:50%;padding:2px;display:flex;align-items:center;justify-content:center}
+.sr-inner{width:100%;height:100%;border-radius:50%;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:18px}
+.sb-label{font-size:10px;color:var(--text2);text-align:center;max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb.active .sb-label{color:var(--text)}
+
+/* --- Feed column --- */
+.feed-col{flex:1;overflow-y:auto;min-width:0}
+.feed-col::-webkit-scrollbar{width:6px}
+.feed-col::-webkit-scrollbar-thumb{background:#333;border-radius:3px}
+.feed-inner{max-width:640px;margin:0 auto;padding:16px 20px 40px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- Sidebar (desktop) -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <span>✦ Prism</span>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sn-section">
+        <div class="sn-item active" onclick="navTo('feed')"><span class="sn-icon">🏠</span>Feed<span class="sn-badge">5</span></div>
+        <div class="sn-item" onclick="navTo('collections')"><span class="sn-icon">📂</span>Collections</div>
+        <div class="sn-item"><span class="sn-icon">🔍</span>Explore</div>
+        <div class="sn-item"><span class="sn-icon">🔔</span>Notifications</div>
+      </div>
+      <div class="sn-label">Your Services</div>
+      <div class="sn-section">
+        <div class="sn-item"><span class="sn-icon">🎬</span>Prime Video</div>
+        <div class="sn-item"><span class="sn-icon">📖</span>Kindle</div>
+        <div class="sn-item"><span class="sn-icon">🎵</span>Amazon Music</div>
+        <div class="sn-item"><span class="sn-icon">🎧</span>Audible</div>
+        <div class="sn-item"><span class="sn-icon">🎮</span>Twitch</div>
+        <div class="sn-item"><span class="sn-icon">🥑</span>Whole Foods</div>
+        <div class="sn-item"><span class="sn-icon">🛒</span>Shopping</div>
+        <div class="sn-item"><span class="sn-icon">💊</span>Pharmacy</div>
+      </div>
+      <div class="sn-label">Collections</div>
+      <div class="sn-section" id="sidebarCollections"></div>
+      <div class="sn-label">Devices</div>
+      <div class="sn-section">
+        <div class="sn-item"><span class="sn-icon">📺</span>Living Room Fire TV<span style="margin-left:auto;width:6px;height:6px;border-radius:50%;background:#4CAF50"></span></div>
+        <div class="sn-item"><span class="sn-icon">🔊</span>Kitchen Echo Show<span style="margin-left:auto;width:6px;height:6px;border-radius:50%;background:#4CAF50"></span></div>
+        <div class="sn-item"><span class="sn-icon">📱</span>Abhi's Kindle<span style="margin-left:auto;width:6px;height:6px;border-radius:50%;background:#4CAF50"></span></div>
+      </div>
+    </nav>
+    <div class="sidebar-profile">
+      <div class="avatar">A</div>
+      <div><div class="name">Abhi</div><div class="sub">Prime Member</div></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <!-- Top bar (desktop) -->
+    <div class="topbar" id="topbar">
+      <div class="topbar-title" id="topbarTitle">Your Feed</div>
+      <div class="topbar-search"><input type="text" placeholder="Search across all services..." /></div>
+      <div class="topbar-actions">
+        <div class="tb-btn" title="Send to device" onclick="openSendModal('')">📺</div>
+        <div class="tb-btn" title="Settings">⚙️</div>
+      </div>
+    </div>
+    <!-- Stories -->
+    <div class="stories-bar" id="storiesBar"></div>
+    <!-- Content -->
+    <div class="content-area">
+      <div class="feed-col" id="feedCol">
+        <div class="feed-inner" id="feedInner"></div>
+      </div>
+      <!-- Detail panel (desktop) -->
+      <div id="detailPanel" class="detail-panel"></div>
+    </div>
+  </div>
+
+  <!-- Mobile bottom nav -->
+  <div class="mobile-nav" id="mobileNav">
+    <div class="mn-item active" onclick="navTo('feed')"><span>🏠</span><span class="mn-label">Feed</span></div>
+    <div class="mn-item" onclick="navTo('collections')"><span>📂</span><span class="mn-label">Collections</span></div>
+    <div class="mn-item"><span>🔍</span><span class="mn-label">Explore</span></div>
+    <div class="mn-item"><span>👤</span><span class="mn-label">You</span></div>
+  </div>
+</div>
+
+<!-- Send modal -->
+<div class="send-overlay" id="sendOverlay" onclick="closeSendModal()"></div>
+<div class="send-modal" id="sendModal">
+  <div style="font-size:16px;font-weight:700;margin-bottom:14px">Send to Device</div>
+  <div class="send-device" onclick="sendTo('Living Room Fire TV')">📺<div><div style="font-weight:600">Living Room Fire TV</div><div style="font-size:12px;color:var(--text2)">Online</div></div></div>
+  <div class="send-device" onclick="sendTo('Kitchen Echo Show')">🔊<div><div style="font-weight:600">Kitchen Echo Show</div><div style="font-size:12px;color:var(--text2)">Online</div></div></div>
+  <div class="send-device" onclick="sendTo('Abhi\'s Kindle')">📱<div><div style="font-weight:600">Abhi's Kindle</div><div style="font-size:12px;color:var(--text2)">Online</div></div></div>
+  <div style="text-align:center;padding-top:12px;cursor:pointer;color:var(--text2);font-size:13px" onclick="closeSendModal()">Cancel</div>
+</div>
+
+<!-- Toast container -->
+<div id="toastContainer"></div>
+
+<style>
+/* === FEED CARDS === */
+.fc{border-radius:16px;overflow:hidden;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;border:1px solid var(--border)}
+.fc:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,0.3)}
+.fc+.fc{margin-top:14px}
+.fc-img{width:100%;height:200px;display:flex;align-items:center;justify-content:center;position:relative}
+.fc-body{padding:16px 18px 18px}
+.fc-tag{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:9px;font-weight:700;letter-spacing:0.8px;margin-bottom:8px}
+.fc-title{font-size:17px;font-weight:700;line-height:1.3;margin-bottom:4px}
+.fc-sub{font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:14px}
+.fc-actions{display:flex;gap:8px}
+.fc-btn{flex:1;padding:10px;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;border:none;text-align:center;transition:opacity 0.15s,transform 0.1s}
+.fc-btn:hover{opacity:0.85}
+.fc-btn:active{transform:scale(0.97)}
+.fc-btn-primary{color:#fff}
+.fc-btn-secondary{background:rgba(255,255,255,0.08);color:#ccc;border:1px solid rgba(255,255,255,0.12)}
+.fc-send{position:absolute;top:10px;right:10px;width:34px;height:34px;background:rgba(0,0,0,0.6);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;transition:background 0.15s;backdrop-filter:blur(4px)}
+.fc-send:hover{background:rgba(0,0,0,0.8)}
+
+/* Life cards */
+.life-card{border-left:3px solid}
+.life-card .fc-img{display:none}
+.life-badge{display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:700;letter-spacing:0.5px;color:var(--orange);margin-bottom:6px}
+.life-icon-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.life-icon-row .li-emoji{font-size:28px}
+
+/* Discover sections */
+.discover-section{margin-top:14px;padding:18px;background:var(--surface);border-radius:16px;border:1px solid var(--border)}
+.discover-title{font-size:15px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.discover-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px}
+.discover-row::-webkit-scrollbar{display:none}
+.discover-item{flex-shrink:0;width:130px;cursor:pointer;transition:transform 0.15s}
+.discover-item:hover{transform:scale(1.04)}
+.discover-thumb{width:130px;height:170px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:6px}
+.discover-item-title{font-size:11px;font-weight:600;line-height:1.3}
+.discover-item-sub{font-size:10px;color:var(--text3)}
+
+/* === DETAIL PANEL (desktop) === */
+.detail-panel{width:var(--detail-w);border-left:1px solid var(--border);background:#050505;overflow-y:auto;flex-shrink:0;padding:24px;display:none}
+.detail-panel::-webkit-scrollbar{width:4px}
+.detail-panel::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
+.detail-panel.open{display:block}
+.dp-close{cursor:pointer;font-size:18px;float:right;color:var(--text2);transition:color 0.15s}
+.dp-close:hover{color:var(--text)}
+.dp-service{font-size:10px;font-weight:700;letter-spacing:0.8px;margin-bottom:12px;margin-top:4px}
+.dp-title{font-size:22px;font-weight:800;line-height:1.3;margin-bottom:8px}
+.dp-sub{font-size:14px;color:var(--text2);line-height:1.6;margin-bottom:20px}
+.dp-img{width:100%;height:200px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:64px;margin-bottom:20px}
+.dp-actions{display:flex;flex-direction:column;gap:8px;margin-bottom:24px}
+.dp-btn{padding:12px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;border:none;text-align:center;transition:opacity 0.15s;width:100%}
+.dp-btn:hover{opacity:0.85}
+.dp-related{margin-top:20px}
+.dp-related-title{font-size:13px;font-weight:700;color:var(--text2);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.5px}
+.dp-related-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer;transition:opacity 0.15s}
+.dp-related-item:hover{opacity:0.7}
+.dp-related-item:last-child{border-bottom:none}
+
+/* === COLLECTIONS VIEW === */
+.collections-view{display:none;padding:20px;max-width:900px;margin:0 auto}
+.coll-header{font-size:24px;font-weight:800;margin-bottom:4px}
+.coll-sub{font-size:14px;color:var(--text2);margin-bottom:24px}
+.coll-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.coll-card{background:var(--surface2);border-radius:16px;padding:22px;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;border-left:3px solid}
+.coll-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,0.3)}
+.coll-detail-items{margin-top:16px}
+.coll-detail-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.coll-detail-item:last-child{border-bottom:none}
+
+/* === SEND MODAL === */
+.send-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:90;display:none}
+.send-overlay.show{display:block}
+.send-modal{position:fixed;z-index:95;background:var(--surface2);border-radius:20px;padding:24px;border:1px solid var(--border2);display:none}
+.send-modal.show{display:block}
+.send-device{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--border);cursor:pointer;font-size:24px}
+.send-device:last-of-type{border-bottom:none}
+.send-device:hover{opacity:0.7}
+
+/* === TOAST === */
+.toast{position:fixed;top:24px;left:50%;transform:translateX(-50%) translateY(-10px);background:linear-gradient(90deg,var(--orange),var(--pink));color:#fff;padding:12px 24px;border-radius:14px;font-size:14px;font-weight:600;z-index:200;opacity:0;white-space:nowrap;pointer-events:none;animation:fadeToast 1.8s forwards}
+@keyframes fadeToast{0%{opacity:0;transform:translateX(-50%) translateY(-10px)}15%{opacity:1;transform:translateX(-50%) translateY(0)}75%{opacity:1;transform:translateX(-50%) translateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-10px)}}
+
+/* === MOBILE NAV === */
+.mobile-nav{display:none;position:fixed;bottom:0;left:0;right:0;height:var(--nav-h);background:rgba(0,0,0,0.97);border-top:1px solid var(--border);justify-content:space-around;align-items:center;z-index:50;padding-bottom:env(safe-area-inset-bottom)}
+.mn-item{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font-size:18px;transition:opacity 0.15s}
+.mn-item:hover{opacity:0.8}
+.mn-label{font-size:9px;color:#666}
+.mn-item.active .mn-label{color:var(--orange)}
+
+/* === RESPONSIVE === */
+@media(max-width:900px){
+  .sidebar{display:none}
+  .detail-panel{display:none!important}
+  .mobile-nav{display:flex}
+  .topbar{padding:0 16px}
+  .topbar-title{display:none}
+  .topbar-search{max-width:none}
+  .stories-bar{padding:10px 14px}
+  .feed-inner{padding:12px 14px 80px}
+  .fc-img{height:170px}
+  .send-modal{bottom:0;left:0;right:0;border-radius:20px 20px 0 0}
+  .collections-view{padding:16px}
+  .coll-grid{grid-template-columns:1fr 1fr}
+  .topbar{height:48px}
+  .topbar-search input{padding:7px 14px 7px 34px;font-size:14px}
+}
+@media(min-width:901px){
+  .send-modal{top:50%;left:50%;transform:translate(-50%,-50%);width:360px}
+  .send-modal.show{transform:translate(-50%,-50%)}
+}
+@media(min-width:1200px){
+  .detail-panel.open{display:block}
+}
+</style>
+
+<script>
+// === DATA ===
+const stories = [
+  {emoji:'✨',label:'For You',filter:'all',active:true},
+  {emoji:'🔪',label:'Thriller Obsession',filter:'thriller'},
+  {emoji:'🍳',label:"Sarah's Kitchen",filter:'kitchen'},
+  {emoji:'🔨',label:'Weekend Project',filter:'project'},
+  {emoji:'🎧',label:'Lo-Fi World',filter:'lofi'},
+  {emoji:'🏎️',label:'Race Day Prep',filter:'racing'},
+  {emoji:'📦',label:'Your Life',filter:'life'}
+];
+
+const feedCards = [
+  {id:1,type:'content',filter:['all','thriller'],service:'Prime Video',serviceColor:'#1A8FE3',icon:'🎬',
+    bg:'linear-gradient(135deg,#0d1b2e,#1a0a2e)',imgBg:'linear-gradient(135deg,#1a2744,#2d1654)',imgEmoji:'🎬',
+    tag:'PRIME VIDEO · BECAUSE YOU BINGED JACK RYAN',tagColor:'#1A8FE3',
+    title:'Citadel — Season 2 First Look',sub:'The spy thriller you didn\'t know you needed. New season drops Friday.',
+    cta:{text:'▶ Watch Trailer',color:'#1A8FE3',toast:'Opening Prime Video...'},
+    secondary:{text:'+ Watchlist',toast:'Added to Watchlist ✓'},sendable:true,
+    related:[{emoji:'🎬',title:'Jack Ryan S4',sub:'Prime Video'},{emoji:'📖',title:'The Bourne Identity',sub:'Kindle'},{emoji:'🎵',title:'Spy Thriller Mix',sub:'Music'}]},
+  {id:2,type:'life',filter:['all','life','kitchen'],service:'Life Intelligence',borderColor:'#FF9900',icon:'☕',
+    title:'Your coffee cycle just hit day 17',sub:'Lavazza Super Crema — you usually reorder around now. Same 2-pack?',
+    cta:{text:'Reorder · $24.99',color:'#FF9900',toast:'Reordered — arriving Wednesday ✓'},
+    secondary:{text:'Remind Tomorrow',toast:'Reminder set ✓'}},
+  {id:3,type:'content',filter:['all','thriller'],service:'Kindle',serviceColor:'#00A86B',icon:'📖',
+    bg:'linear-gradient(135deg,#0a1a0a,#0d1a15)',imgBg:'linear-gradient(135deg,#0d2818,#1a3d2a)',imgEmoji:'📖',
+    tag:'KINDLE · MATCHES YOUR THRILLER OBSESSION',tagColor:'#00A86B',
+    title:'The Silent Patient — Alex Michaelides',sub:'"Alicia Berenson\'s life is seemingly perfect... until one evening she fires five shots into her husband\'s face."',
+    cta:{text:'📖 Read Free with KU',color:'#00A86B',toast:'Opening in Kindle...'},
+    secondary:{text:'+ Library',toast:'Added to Library ✓'},sendable:true,
+    related:[{emoji:'📖',title:'The Maid',sub:'Kindle'},{emoji:'🎧',title:'Verity (Audiobook)',sub:'Audible'},{emoji:'🎬',title:'Gone Girl',sub:'Prime Video'}]},
+  {id:4,type:'content',filter:['all','lofi'],service:'Amazon Music',serviceColor:'#E91E8C',icon:'🎵',
+    bg:'linear-gradient(135deg,#1a0a1a,#1a0020)',imgBg:'linear-gradient(135deg,#2d1040,#1a0030)',imgEmoji:'🎧',
+    tag:'AMAZON MUSIC · YOUR LO-FI WORLD',tagColor:'#E91E8C',
+    title:'Midnight Lo-Fi Sessions',sub:'48 tracks · 2hr 45min · Built from your late-night listening patterns.',
+    cta:{text:'▶ Play Now',color:'#E91E8C',toast:'Playing on Amazon Music...'},
+    secondary:{text:'+ Playlist',toast:'Added to Playlist ✓'},sendable:true,
+    related:[{emoji:'🎵',title:'Rainy Day Acoustic',sub:'38 tracks'},{emoji:'🎵',title:'Ocean Waves Lo-Fi',sub:'62 tracks'},{emoji:'📖',title:'Sleep Better Guide',sub:'Kindle'}]},
+  {id:5,type:'life',filter:['all','life'],service:'Life Intelligence',borderColor:'#1A8FE3',icon:'📦',
+    title:'Your package is 3 stops away',sub:'Bosch drill bit set — arriving by 2pm. Ring doorbell will alert you.',
+    cta:{text:'Track Live',color:'#1A8FE3',toast:'Opening delivery tracking...'},
+    secondary:{text:'Ring Alert On',toast:'Ring alert confirmed ✓'}},
+  {id:6,type:'content',filter:['all','racing'],service:'Twitch',serviceColor:'#9146FF',icon:'🎮',
+    bg:'linear-gradient(135deg,#1a0a2e,#2d0040)',imgBg:'linear-gradient(135deg,#2d1654,#3d0060)',imgEmoji:'🏎️',
+    tag:'TWITCH · RACE DAY PREP',tagColor:'#9146FF',
+    title:'Lando Norris Sim Racing Highlights',sub:'Pre-race stream from last night · 1.8M views · He\'s fast even in a sim.',
+    cta:{text:'▶ Watch Clip',color:'#9146FF',toast:'Opening Twitch clip...'},
+    secondary:{text:'Follow',toast:'Following on Twitch ✓'},
+    related:[{emoji:'📺',title:'Drive to Survive S6',sub:'Prime Video'},{emoji:'🛒',title:'McLaren Team Cap',sub:'$34.99'},{emoji:'🎵',title:'Race Day Hype Mix',sub:'Music'}]},
+  {id:7,type:'content',filter:['all','project'],service:'Amazon Shopping',serviceColor:'#FF9900',icon:'🛒',
+    bg:'linear-gradient(135deg,#1a1a0a,#1a0f00)',imgBg:'linear-gradient(135deg,#2d2200,#3d2a00)',imgEmoji:'🔨',
+    tag:'SHOPPING · WEEKEND PROJECT',tagColor:'#FF9900',
+    title:'DEWALT 20V Orbital Sander',sub:'12,400 reviews · 4.7★ · Matches your recent deck refinishing searches.',
+    cta:{text:'🛒 Buy Now · $89',color:'#FF9900',toast:'Added to cart ✓'},
+    secondary:{text:'Save',toast:'Saved to Collection ✓'},
+    related:[{emoji:'🛒',title:'Sandpaper Variety Pack',sub:'$12.99'},{emoji:'📖',title:'DIY Deck Guide',sub:'Kindle'},{emoji:'🎵',title:'Workshop Playlist',sub:'Music'}]},
+  {id:8,type:'life',filter:['all','life','kitchen'],service:'Life Intelligence',borderColor:'#00A86B',icon:'🥬',
+    title:'Tuesday is your cook night',sub:'Thai basil chicken — ingredients from Whole Foods. 6 items, $18.50. Delivers by 5pm.',
+    cta:{text:'🛒 Order Kit · $18.50',color:'#00A86B',toast:'Added to Whole Foods cart ✓'},
+    secondary:{text:'Swap Recipe',toast:'Showing alternatives...'}},
+  {id:9,type:'content',filter:['all','thriller'],service:'Audible',serviceColor:'#F59B23',icon:'🎧',
+    bg:'linear-gradient(135deg,#1a1508,#2d1f00)',imgBg:'linear-gradient(135deg,#3d2a00,#4d3500)',imgEmoji:'🎧',
+    tag:'AUDIBLE · CONTINUE LISTENING',tagColor:'#F59B23',
+    title:'Project Hail Mary — Andy Weir',sub:'You\'re 62% through · 4hr 12min left · Narrated by Ray Porter.',
+    cta:{text:'▶ Resume Listening',color:'#F59B23',toast:'Resuming on Audible...'},
+    secondary:{text:'Send to Echo',toast:'Sending to Kitchen Echo...'},sendable:true,
+    related:[{emoji:'📖',title:'The Martian',sub:'Kindle'},{emoji:'🎬',title:'Interstellar',sub:'Prime Video'},{emoji:'🎧',title:'Artemis (Audiobook)',sub:'Audible'}]},
+  {id:10,type:'content',filter:['all','kitchen'],service:'Whole Foods',serviceColor:'#00A86B',icon:'🥑',
+    bg:'linear-gradient(135deg,#0a1a00,#1a2d00)',imgBg:'linear-gradient(135deg,#1a3d00,#2d4d00)',imgEmoji:'🍜',
+    tag:'WHOLE FOODS · SARAH\'S KITCHEN',tagColor:'#00A86B',
+    title:'15-Min Miso Ramen Bowl',sub:'Creator recipe by Sarah Chen · 4 ingredients from Whole Foods · Feeds 2.',
+    cta:{text:'🛒 Order Ingredients',color:'#00A86B',toast:'Added to Whole Foods cart ✓'},
+    secondary:{text:'Save Recipe',toast:'Recipe saved ✓'},
+    related:[{emoji:'🍜',title:'Spicy Udon Bowl',sub:'Whole Foods'},{emoji:'📖',title:'Salt Fat Acid Heat',sub:'Kindle'},{emoji:'🎵',title:'Cooking Vibes',sub:'Music'}]},
+  {id:11,type:'life',filter:['all','life'],service:'Life Intelligence',borderColor:'#E91E8C',icon:'🔄',
+    title:'Subscribe & Save ships Thursday',sub:'Paper towels, dog food, dishwasher pods. Review or skip before midnight.',
+    cta:{text:'Review Order',color:'#E91E8C',toast:'Opening Subscribe & Save...'},
+    secondary:{text:'Ship as Planned',toast:'Order confirmed ✓'}},
+  {id:12,type:'content',filter:['all','lofi'],service:'Amazon Music',serviceColor:'#E91E8C',icon:'🎵',
+    bg:'linear-gradient(135deg,#0a0a1a,#0d0020)',imgBg:'linear-gradient(135deg,#1a1040,#0d0030)',imgEmoji:'🌙',
+    tag:'AMAZON MUSIC · LATE NIGHT VIBES',tagColor:'#E91E8C',
+    title:'Ambient Rain + Piano',sub:'Your most-played sleep playlist · 120 tracks · Updated weekly.',
+    cta:{text:'▶ Play Now',color:'#E91E8C',toast:'Playing on Amazon Music...'},
+    secondary:{text:'Send to Echo',toast:'Playing on Bedroom Echo...'},sendable:true,
+    related:[{emoji:'🎵',title:'Midnight Lo-Fi',sub:'48 tracks'},{emoji:'📖',title:'Why We Sleep',sub:'Kindle'},{emoji:'🛒',title:'White Noise Machine',sub:'$29.99'}]}
+];
+
+const discoverSections = [
+  {title:'📚 Because You Read Thrillers',items:[
+    {emoji:'🔪',bg:'#1a2744',title:'Gone Girl',sub:'Gillian Flynn'},
+    {emoji:'🕵️',bg:'#2d1654',title:'The Girl on the Train',sub:'Paula Hawkins'},
+    {emoji:'💀',bg:'#1a3d2a',title:'Behind Closed Doors',sub:'B.A. Paris'},
+    {emoji:'🔦',bg:'#3d2a00',title:'The Woman in the Window',sub:'A.J. Finn'}]},
+  {title:'🎬 Trending on Prime Video',items:[
+    {emoji:'⚔️',bg:'#2d1040',title:'Fallout S2',sub:'New Season'},
+    {emoji:'🚀',bg:'#1a2744',title:'The Expanse Movie',sub:'Coming Soon'},
+    {emoji:'🏴‍☠️',bg:'#0d2818',title:'Reacher S3',sub:'Streaming Now'},
+    {emoji:'🧬',bg:'#3d0060',title:'Upload S4',sub:'Just Added'}]},
+  {title:'🎵 Made for Your Ears',items:[
+    {emoji:'🌊',bg:'#0d1b2e',title:'Ocean Waves Lo-Fi',sub:'62 tracks'},
+    {emoji:'☕',bg:'#2d1f00',title:'Morning Coffee Jazz',sub:'45 tracks'},
+    {emoji:'🌧️',bg:'#1a1a2e',title:'Rainy Day Acoustic',sub:'38 tracks'},
+    {emoji:'🔥',bg:'#2d0000',title:'Workout Energy',sub:'55 tracks'}]}
+];
+
+const collections = [
+  {emoji:'🌙',name:'Date Night',count:'6 items',color:'#E91E8C',
+    items:['🎬 The Notebook (Prime Video)','📖 Love in the Time of Cholera (Kindle)','🎵 Jazz Romance Playlist (Music)','🍷 Whole Foods Wine Selection','🕯️ Yankee Candle Set (Shopping)','🍝 Italian Recipe Kit (Whole Foods)']},
+  {emoji:'🔨',name:'Weekend Project',count:'4 items',color:'#FF9900',
+    items:['🔨 DEWALT Orbital Sander','📖 DIY Deck Guide (Kindle)','🎵 Workshop Playlist (Music)','🛒 Sandpaper Variety Pack']},
+  {emoji:'🏎️',name:'Race Day',count:'5 items',color:'#9146FF',
+    items:['🎮 Lando Sim Racing (Twitch)','📺 F1 Drive to Survive (Prime Video)','🎧 Race Day Hype Mix (Music)','📖 How to Build a Car (Kindle)','🛒 McLaren Team Cap']},
+  {emoji:'📚',name:'Reading List',count:'7 books',color:'#00A86B',
+    items:['📖 The Silent Patient','📖 Project Hail Mary','📖 Atomic Habits','📖 The Three-Body Problem','📖 Klara and the Sun','📖 Recursion','📖 Dark Matter']}
+];
+
+// === STATE ===
+let currentFilter = 'all';
+let currentView = 'feed';
+let selectedCard = null;
+
+// === RENDER ===
+function renderStories(active='all'){
+  document.getElementById('storiesBar').innerHTML = stories.map(s=>`
+    <div class="sb ${s.filter===active?'active':''}" onclick="filterFeed('${s.filter}')">
+      <div class="sr"><div class="sr-inner">${s.emoji}</div></div>
+      <span class="sb-label">${s.label}</span>
+    </div>`).join('');
+}
+
+function renderFeed(filter='all'){
+  currentFilter=filter;
+  const el=document.getElementById('feedInner');
+  const filtered=filter==='all'?feedCards:feedCards.filter(c=>c.filter.includes(filter));
+  let html='';
+  filtered.forEach(c=>{
+    if(c.type==='life'){
+      html+=`<div class="fc life-card" style="background:linear-gradient(135deg,#111,#1a1a1a);border-left-color:${c.borderColor}" onclick="selectCard(${c.id})">
+        <div class="fc-body">
+          <div class="life-badge">✦ PRISM INTELLIGENCE</div>
+          <div class="life-icon-row"><span class="li-emoji">${c.icon}</span><div class="fc-title" style="font-size:15px">${c.title}</div></div>
+          <div class="fc-sub">${c.sub}</div>
+          <div class="fc-actions">
+            <button class="fc-btn fc-btn-primary" style="background:${c.cta.color}" onclick="event.stopPropagation();showToast('${c.cta.toast}')">${c.cta.text}</button>
+            <button class="fc-btn fc-btn-secondary" onclick="event.stopPropagation();showToast('${c.secondary.toast}')">${c.secondary.text}</button>
+          </div>
+        </div>
+      </div>`;
+    } else {
+      html+=`<div class="fc" style="background:${c.bg}" onclick="selectCard(${c.id})">
+        <div class="fc-img" style="background:${c.imgBg}">
+          <span style="font-size:56px;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.4))">${c.imgEmoji}</span>
+          ${c.sendable?`<div class="fc-send" onclick="event.stopPropagation();openSendModal('${c.title.replace(/'/g,"\\'")}')">📺</div>`:''}
+        </div>
+        <div class="fc-body">
+          <div class="fc-tag" style="background:${c.tagColor}18;color:${c.tagColor}">${c.tag}</div>
+          <div class="fc-title">${c.title}</div>
+          <div class="fc-sub">${c.sub}</div>
+          <div class="fc-actions">
+            <button class="fc-btn fc-btn-primary" style="background:${c.serviceColor}" onclick="event.stopPropagation();showToast('${c.cta.toast}')">${c.cta.text}</button>
+            <button class="fc-btn fc-btn-secondary" onclick="event.stopPropagation();showToast('${c.secondary.toast}')">${c.secondary.text}</button>
+          </div>
+        </div>
+      </div>`;
+    }
+  });
+  if(filter==='all'){
+    discoverSections.forEach(sec=>{
+      html+=`<div class="discover-section">
+        <div class="discover-title">${sec.title}</div>
+        <div class="discover-row">${sec.items.map(it=>`
+          <div class="discover-item" onclick="showToast('Opening ${it.title}...')">
+            <div class="discover-thumb" style="background:${it.bg}">${it.emoji}</div>
+            <div class="discover-item-title">${it.title}</div>
+            <div class="discover-item-sub">${it.sub}</div>
+          </div>`).join('')}
+        </div>
+      </div>`;
+    });
+  }
+  el.innerHTML=html;
+  document.getElementById('feedCol').scrollTop=0;
+}
+
+function renderSidebarCollections(){
+  document.getElementById('sidebarCollections').innerHTML=collections.map(c=>
+    `<div class="sn-item" onclick="navTo('collections')"><span class="sn-icon">${c.emoji}</span>${c.name}<span style="margin-left:auto;font-size:11px;color:var(--text3)">${c.count}</span></div>`
+  ).join('');
+}
+
+// === DETAIL PANEL (desktop) ===
+function selectCard(id){
+  const c=feedCards.find(x=>x.id===id);
+  if(!c) return;
+  selectedCard=c;
+  const dp=document.getElementById('detailPanel');
+  if(window.innerWidth<1200){return;} // no detail panel on small screens
+  let html=`<div class="dp-close" onclick="closeDetail()">✕</div>`;
+  if(c.type==='content'){
+    html+=`<div class="dp-service" style="color:${c.serviceColor}">${c.tag}</div>
+      <div class="dp-img" style="background:${c.imgBg}">${c.imgEmoji}</div>
+      <div class="dp-title">${c.title}</div>
+      <div class="dp-sub">${c.sub}</div>
+      <div class="dp-actions">
+        <button class="dp-btn" style="background:${c.serviceColor};color:#fff" onclick="showToast('${c.cta.toast}')">${c.cta.text}</button>
+        <button class="dp-btn" style="background:rgba(255,255,255,0.08);color:#ccc;border:1px solid rgba(255,255,255,0.12)" onclick="showToast('${c.secondary.toast}')">${c.secondary.text}</button>
+        ${c.sendable?`<button class="dp-btn" style="background:rgba(255,255,255,0.05);color:var(--text2);border:1px solid var(--border2)" onclick="openSendModal('${c.title.replace(/'/g,"\\'")}')">📺 Send to Device</button>`:''}
+      </div>`;
+    if(c.related){
+      html+=`<div class="dp-related"><div class="dp-related-title">Related across services</div>`;
+      c.related.forEach(r=>{
+        html+=`<div class="dp-related-item" onclick="showToast('Opening ${r.title}...')">
+          <span style="font-size:24px">${r.emoji}</span>
+          <div><div style="font-weight:600;font-size:14px">${r.title}</div><div style="font-size:12px;color:var(--text2)">${r.sub}</div></div>
+        </div>`;
+      });
+      html+=`</div>`;
+    }
+  } else {
+    html+=`<div class="dp-service" style="color:var(--orange)">✦ PRISM INTELLIGENCE</div>
+      <div style="font-size:48px;margin:16px 0">${c.icon}</div>
+      <div class="dp-title">${c.title}</div>
+      <div class="dp-sub">${c.sub}</div>
+      <div class="dp-actions">
+        <button class="dp-btn" style="background:${c.cta.color};color:#fff" onclick="showToast('${c.cta.toast}')">${c.cta.text}</button>
+        <button class="dp-btn" style="background:rgba(255,255,255,0.08);color:#ccc;border:1px solid rgba(255,255,255,0.12)" onclick="showToast('${c.secondary.toast}')">${c.secondary.text}</button>
+      </div>`;
+  }
+  dp.innerHTML=html;
+  dp.classList.add('open');
+}
+
+function closeDetail(){
+  document.getElementById('detailPanel').classList.remove('open');
+  selectedCard=null;
+}
+
+// === COLLECTIONS VIEW ===
+function renderCollections(){
+  const el=document.getElementById('feedInner');
+  let html=`<div class="collections-view" style="display:block">
+    <div class="coll-header">Your Collections</div>
+    <div class="coll-sub">Cross-service saves from your Prism feed</div>
+    <div class="coll-grid">`;
+  collections.forEach((c,i)=>{
+    html+=`<div class="coll-card" style="border-left-color:${c.color}" onclick="openCollectionInline(${i})">
+      <div style="font-size:36px;margin-bottom:10px">${c.emoji}</div>
+      <div style="font-weight:700;font-size:16px;margin-bottom:2px">${c.name}</div>
+      <div style="font-size:12px;color:var(--text2)">${c.count}</div>
+    </div>`;
+  });
+  html+=`</div></div>`;
+  el.innerHTML=html;
+  document.getElementById('feedCol').scrollTop=0;
+}
+
+function openCollectionInline(idx){
+  const c=collections[idx];
+  const el=document.getElementById('feedInner');
+  let html=`<div class="collections-view" style="display:block">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+      <div style="cursor:pointer;font-size:22px" onclick="renderCollections()">←</div>
+      <div><div style="font-size:22px;font-weight:800">${c.emoji} ${c.name}</div><div style="font-size:13px;color:var(--text2)">${c.count}</div></div>
+    </div>
+    <div class="coll-detail-items">`;
+  c.items.forEach(item=>{
+    const emoji=item.split(' ')[0];
+    const rest=item.substring(item.indexOf(' ')+1);
+    html+=`<div class="coll-detail-item">
+      <span style="font-size:22px">${emoji}</span>
+      <div style="flex:1;font-size:14px;font-weight:500">${rest}</div>
+      <div style="font-size:16px;cursor:pointer" onclick="showToast('Opening...')">→</div>
+    </div>`;
+  });
+  html+=`</div>
+    <button onclick="showToast('Sharing collection link...')" style="width:100%;margin-top:20px;padding:12px;background:rgba(255,255,255,0.08);border:1px solid var(--border2);border-radius:12px;color:#fff;font-size:14px;cursor:pointer;font-weight:600">📤 Share Collection</button>
+  </div>`;
+  el.innerHTML=html;
+  document.getElementById('feedCol').scrollTop=0;
+}
+
+// === NAVIGATION ===
+function navTo(view){
+  currentView=view;
+  closeDetail();
+  // Update sidebar active
+  document.querySelectorAll('.sn-item').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.mn-item').forEach(el=>el.classList.remove('active'));
+  if(view==='feed'){
+    document.querySelector('.sn-item')?.classList.add('active');
+    document.querySelector('.mn-item')?.classList.add('active');
+    document.getElementById('storiesBar').style.display='flex';
+    document.getElementById('topbarTitle').textContent='Your Feed';
+    renderFeed(currentFilter);
+  } else if(view==='collections'){
+    document.querySelectorAll('.sn-item')[1]?.classList.add('active');
+    document.querySelectorAll('.mn-item')[1]?.classList.add('active');
+    document.getElementById('storiesBar').style.display='none';
+    document.getElementById('topbarTitle').textContent='Collections';
+    renderCollections();
+  }
+}
+
+function filterFeed(filter){
+  renderStories(filter);
+  renderFeed(filter);
+  if(currentView!=='feed') navTo('feed');
+}
+
+// === SEND MODAL ===
+let sendItemTitle='';
+function openSendModal(title){
+  sendItemTitle=title;
+  document.getElementById('sendOverlay').classList.add('show');
+  document.getElementById('sendModal').classList.add('show');
+}
+function closeSendModal(){
+  document.getElementById('sendOverlay').classList.remove('show');
+  document.getElementById('sendModal').classList.remove('show');
+}
+function sendTo(device){
+  closeSendModal();
+  showToast(sendItemTitle?`Sending "${sendItemTitle}" to ${device}...`:`Sending to ${device}...`);
+}
+
+// === TOAST ===
+function showToast(msg){
+  const t=document.createElement('div');
+  t.className='toast';
+  t.textContent=msg;
+  document.getElementById('toastContainer').appendChild(t);
+  setTimeout(()=>t.remove(),2000);
+}
+
+// === INIT ===
+renderStories();
+renderFeed();
+renderSidebarCollections();
+</script>
+</body>
+</html>
